@@ -1,0 +1,10 @@
+{
+  "name": "pi-lead-exchange",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Faster Personal Injury Care — attorney lead exchange",
+  "main": "server.js",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js", "test": "node test.js" },
+  "dependencies": { "express": "4.21.2", "pg": "8.13.1" }
+}
