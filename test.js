@@ -4,7 +4,7 @@ const assert = require('assert');
 const { app, pool, migrate } = require('./server');
 (async () => {
   await migrate();
-  await pool.query('TRUNCATE events, leads, sessions, sources, users RESTART IDENTITY CASCADE');
+  await pool.query('TRUNCATE lead_passes, events, leads, sessions, sources, users RESTART IDENTITY CASCADE');
   const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port + '/api';
   const jar = {};
   const call = async (who, path, body, method) => {
@@ -30,6 +30,10 @@ const { app, pool, migrate } = require('./server');
   for (const a of r.body) assert.equal((await call('admin', '/admin/attorneys/' + a.id, { status: 'approved' })).status, 200);
   r = await call('a1', '/leads'); assert.equal(r.body.length, 1); assert.equal(r.body[0].client_name, undefined); assert.equal(r.body[0].client_phone, undefined);
   r = await call('a1', '/leads/' + leadId); assert.equal(r.body.client_phone, undefined);
+  r = await call('a1', `/leads/${leadId}/pass`, {}); assert.equal(r.status, 200);
+  r = await call('a1', '/leads'); assert.equal(r.body[0].passed, true);
+  r = await call('a2', '/leads'); assert.equal(r.body[0].passed, false);
+  r = await call('a1', '/passes/reset', {}); r = await call('a1', '/leads'); assert.equal(r.body[0].passed, false);
   r = await call('a1', `/leads/${leadId}/claim`, { agree: true, no_conflict: true, signature: 'wrong name' }); assert.equal(r.status, 400);
   const [c1, c2] = await Promise.all([call('a1', `/leads/${leadId}/claim`, { agree: true, no_conflict: true, signature: 'Ann Lawyer' }), call('a2', `/leads/${leadId}/claim`, { agree: true, no_conflict: true, signature: 'Bob Counsel' })]);
   assert.deepEqual([c1.status, c2.status].sort(), [200, 409]);

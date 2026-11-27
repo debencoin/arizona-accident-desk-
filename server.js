@@ -51,6 +51,7 @@ async function migrateNow() {
   CREATE TABLE IF NOT EXISTS events (
     id SERIAL PRIMARY KEY, lead_id INT REFERENCES leads(id) ON DELETE CASCADE, user_id INT REFERENCES users(id) ON DELETE SET NULL,
     at TIMESTAMPTZ NOT NULL DEFAULT now(), text TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS lead_passes (user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, lead_id INT NOT NULL REFERENCES leads(id) ON DELETE CASCADE, at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY(user_id, lead_id));
   CREATE INDEX IF NOT EXISTS leads_status ON leads(status);
   CREATE INDEX IF NOT EXISTS leads_assigned ON leads(assigned_to);
   INSERT INTO settings(key,value) VALUES ('fee_pct','5'),('source_pct','2.5'),('agreement_version','2026-11-27') ON CONFLICT DO NOTHING;`); } finally { await c.query('SELECT pg_advisory_unlock(424242)'); c.release(); }
@@ -157,7 +158,8 @@ const PUBLIC_COLS = 'id,ref,headline,accident_type,incident_date,county,city,inj
 const CASE_COLS = PUBLIC_COLS + ',client_name,client_phone,client_email,client_language,assigned_at,retained_at,settlement_amount,settled_at,fee_pct,fee_amount,invoice_no,invoiced_at,paid_at,care_requested_at,returned_reason';
 
 app.get('/api/leads', need('attorney'), wrap(async (req, res) => {
-  const r = await q(`SELECT ${PUBLIC_COLS} FROM leads WHERE status='available' ORDER BY created_at DESC LIMIT 200`);
+  const r = await q(`SELECT ${PUBLIC_COLS}, EXISTS(SELECT 1 FROM lead_passes p WHERE p.lead_id=leads.id AND p.user_id=$1) passed
+    FROM leads WHERE status='available' ORDER BY created_at DESC LIMIT 200`, [req.user.id]);
   res.json(r.rows);
 }));
 app.get('/api/leads/:id', need('attorney'), wrap(async (req, res) => {
@@ -169,6 +171,12 @@ app.get('/api/leads/:id', need('attorney'), wrap(async (req, res) => {
   const pub = {}; for (const k of PUBLIC_COLS.split(',')) pub[k] = l[k];
   res.json(pub);
 }));
+app.post('/api/leads/:id/pass', need('attorney'), wrap(async (req, res) => {
+  if (req.body.undo) await q('DELETE FROM lead_passes WHERE user_id=$1 AND lead_id=$2', [req.user.id, +req.params.id]);
+  else await q('INSERT INTO lead_passes(user_id,lead_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [req.user.id, +req.params.id]);
+  res.json({ ok: true });
+}));
+app.post('/api/passes/reset', need('attorney'), wrap(async (req, res) => { await q('DELETE FROM lead_passes WHERE user_id=$1', [req.user.id]); res.json({ ok: true }); }));
 app.post('/api/leads/:id/claim', need('attorney'), wrap(async (req, res) => {
   const sig = str(req.body.signature, 200);
   if (!req.body.agree || !sig || sig.toLowerCase() !== String(req.user.name).toLowerCase()) return res.status(400).json({ error: 'Type your full name exactly as on your account to sign' });
