@@ -210,7 +210,7 @@ async function vLead(id) {
 }
 async function vCases() {
   if (ME.status !== 'approved') return pendingView();
-  const C = await api('/cases');
+  const [C, L] = await Promise.all([api('/cases'), api('/leads')]);
   const fresh = C.filter(c => c.status === 'assigned'), rest = C.filter(c => c.status !== 'assigned');
   const sum = (arr, f) => arr.reduce((s, c) => s + (+f(c) || 0), 0);
   const billed = sum(C.filter(c => c.fee_amount != null), c => c.fee_amount), paid = sum(C.filter(c => c.paid_at), c => c.fee_amount);
@@ -222,6 +222,8 @@ async function vCases() {
   <div class="note" style="margin-bottom:14px">Your referral fee is <b>${CFG.fee_pct}%</b> of gross settlement, invoiced when you report it. Matches are your claimed clients.</div>
   ${fresh.length ? `<h3 class="lbl">New — reach out</h3><div class="hscroll">${fresh.map(c => `<a class="bubble" href="#case-${c.id}"><div class="avatar lg" style="background:${(ART[c.accident_type] || ART.Other)[0]}">${esc(initials(c.client_name))}</div><span>${esc(String(c.client_name).split(' ')[0])}</span></a>`).join('')}</div>` : ''}
   <div class="grid g4" style="margin:16px 0">${tiles.map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+  <h3 class="lbl">Leads on the board</h3>
+  ${L.length ? `<div class="card scroll"><table class="stack"><thead><tr><th>Ref</th><th>Lead</th><th>County</th><th>Posted</th><th>Status</th></tr></thead><tbody>${L.map(l => `<tr class="click" data-go="lead-${l.id}"><td data-l="Ref">${esc(l.ref)}</td><td data-l="Lead">${esc(l.headline)}</td><td data-l="County">${esc(l.county || '—')}</td><td data-l="Posted">${esc(rel(l.created_at))}</td><td data-l="Status">${l.passed ? '<span class="pill">Passed</span>' : pill(l.status)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No open leads right now.</p>'}
   ${C.length ? `<h3 class="lbl">All cases</h3><div class="mlist">${[...fresh, ...rest].map(row).join('')}</div>` : `<div class="emptydeck">${ICON.match.replace('<svg', '<svg class="bigicon"')}<h2>No matches yet</h2><p>Swipe right on a lead in Discover to claim it.</p><a class="btn pri" href="#board">Go to Discover</a></div>`}`;
 }
 async function vCase(id) {
@@ -270,7 +272,7 @@ let ALEADS = [];
 async function vAdminLeads() {
   ALEADS = await api('/admin/leads');
   return `<div class="row"><h1 style="margin:0">Leads</h1><span class="sp"></span><button class="pri" data-go="admin-new">+ Post a lead</button></div>
-  <div class="card scroll" style="margin-top:14px">${ALEADS.length ? `<table class="stack"><thead><tr><th>Ref</th><th>Lead</th><th>Client</th><th>Source</th><th>Status</th><th>Attorney</th><th class="n">Fee</th></tr></thead><tbody>${ALEADS.map(l => `<tr class="click" data-go="admin-lead-${l.id}"><td>${esc(l.ref)}</td><td>${esc(l.headline)}</td><td>${esc(l.client_name)}</td><td>${esc(l.source_name || '—')}</td><td>${pill(l.status)}</td><td>${esc(l.attorney_firm || '—')}</td><td class="n">${l.fee_amount ? money(l.fee_amount) : '—'}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No leads yet. Post your first one.</p>'}</div>`;
+  <div class="card scroll" style="margin-top:14px">${ALEADS.length ? `<table class="stack"><thead><tr><th>Ref</th><th>Lead</th><th>Client</th><th>Source</th><th>Status</th><th>Attorney</th><th class="n">Fee</th></tr></thead><tbody>${ALEADS.map(l => `<tr class="click" data-go="admin-lead-${l.id}"><td data-l="Ref">${esc(l.ref)}</td><td data-l="Lead">${esc(l.headline)}</td><td data-l="Client">${esc(l.client_name)}</td><td data-l="Source">${esc(l.source_name || '—')}</td><td data-l="Status">${pill(l.status)}</td><td data-l="Attorney">${esc(l.attorney_firm || '—')}</td><td data-l="Fee" class="n">${l.fee_amount ? money(l.fee_amount) : '—'}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No leads yet. Post your first one.</p>'}</div>`;
 }
 async function leadForm(l = {}) {
   const S = await api('/admin/sources');
