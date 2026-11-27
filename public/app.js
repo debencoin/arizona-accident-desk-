@@ -212,11 +212,16 @@ async function vCases() {
   if (ME.status !== 'approved') return pendingView();
   const C = await api('/cases');
   const fresh = C.filter(c => c.status === 'assigned'), rest = C.filter(c => c.status !== 'assigned');
-  const owed = C.filter(c => c.status === 'settled').reduce((s, c) => s + (+c.fee_amount || 0), 0);
+  const sum = (arr, f) => arr.reduce((s, c) => s + (+f(c) || 0), 0);
+  const billed = sum(C.filter(c => c.fee_amount != null), c => c.fee_amount), paid = sum(C.filter(c => c.paid_at), c => c.fee_amount);
+  const gross = sum(C, c => c.settlement_amount);
+  const tiles = [[C.length, 'Claimed'], [fresh.length + C.filter(c => c.status === 'retained').length, 'Open'], [C.filter(c => c.retained_at).length, 'Signed with firm'], [C.filter(c => ['settled', 'paid'].includes(c.status)).length, 'Settled'],
+    [money(gross), 'Gross settlements'], [money(billed), 'Fees invoiced'], [money(paid), 'Fees paid'], [money(billed - paid), 'Fees outstanding']];
   const row = c => `<a class="mrow" href="#case-${c.id}"><div class="avatar" style="background:${(ART[c.accident_type] || ART.Other)[0]}">${esc(initials(c.client_name))}</div><div class="grow"><b>${esc(c.client_name)}</b><div class="muted small">${esc(c.headline)}</div></div>${pill(c.status)}</a>`;
-  return `<div class="apphead"><h1>Matches</h1></div>
+  return `<div class="apphead"><h1>My dashboard</h1></div>
+  <div class="note" style="margin-bottom:14px">Your referral fee is <b>${CFG.fee_pct}%</b> of gross settlement, invoiced when you report it. Matches are your claimed clients.</div>
   ${fresh.length ? `<h3 class="lbl">New — reach out</h3><div class="hscroll">${fresh.map(c => `<a class="bubble" href="#case-${c.id}"><div class="avatar lg" style="background:${(ART[c.accident_type] || ART.Other)[0]}">${esc(initials(c.client_name))}</div><span>${esc(String(c.client_name).split(' ')[0])}</span></a>`).join('')}</div>` : ''}
-  <div class="grid g4 kpis"><div class="kpi"><b>${C.filter(c => ['assigned', 'retained'].includes(c.status)).length}</b><span>Open</span></div><div class="kpi"><b>${C.filter(c => ['settled', 'paid'].includes(c.status)).length}</b><span>Settled</span></div><div class="kpi"><b>${money(owed)}</b><span>Invoices due</span></div></div>
+  <div class="grid g4" style="margin:16px 0">${tiles.map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
   ${C.length ? `<h3 class="lbl">All cases</h3><div class="mlist">${[...fresh, ...rest].map(row).join('')}</div>` : `<div class="emptydeck">${ICON.match.replace('<svg', '<svg class="bigicon"')}<h2>No matches yet</h2><p>Swipe right on a lead in Discover to claim it.</p><a class="btn pri" href="#board">Go to Discover</a></div>`}`;
 }
 async function vCase(id) {

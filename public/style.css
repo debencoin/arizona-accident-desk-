@@ -139,7 +139,7 @@ body.app .apphead{margin:2px 0 10px}body.app .apphead h1{font-size:30px}
 .deck{height:calc(100dvh - 300px - env(safe-area-inset-bottom) - env(safe-area-inset-top));min-height:360px;max-height:620px}
 .actions{margin-top:14px}
 .match .glyph,.sheethead .glyph{display:none}
-.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.kpis .kpi{padding:10px}.kpis .kpi b{font-size:20px}
+.g4 .kpi{padding:10px}.g4 .kpi b{font-size:24px}
 .mrow .pill{flex:none}
 
 /* black / red / white brand */
