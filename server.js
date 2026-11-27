@@ -9,7 +9,9 @@ const { Pool } = require('pg');
 const PORT = process.env.PORT || 3000;
 const DATABASE_URL = process.env.DATABASE_URL;
 if (!DATABASE_URL) { console.error('DATABASE_URL is required'); process.exit(1); }
-const pool = new Pool({ connectionString: DATABASE_URL, ssl: /localhost|127\.0\.0\.1/.test(DATABASE_URL) || process.env.PGSSL === 'off' ? false : { rejectUnauthorized: false } });
+const dbHost = (() => { try { return new URL(DATABASE_URL).hostname } catch { return '' } })();
+// Render internal hostnames have no dots and don't need TLS; external/managed hosts do.
+const pool = new Pool({ connectionString: DATABASE_URL, ssl: /^(localhost|127\.0\.0\.1)$/.test(dbHost) || !dbHost.includes('.') || process.env.PGSSL === 'off' ? false : { rejectUnauthorized: false } });
 const q = (text, params) => pool.query(text, params);
 const PROD = process.env.NODE_ENV === 'production';
 const COMPANY = process.env.COMPANY_NAME || 'Faster Personal Injury Care';
