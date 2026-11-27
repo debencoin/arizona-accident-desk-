@@ -107,7 +107,7 @@ function vSetup() {
 /* ---------------- attorney ---------------- */
 let FILT = { county: '', type: '' }, DECK = [], LASTPASS = null, SHOWPASSED = false;
 const rel = d => { if (!d) return ''; const n = Math.round((Date.now() - new Date(String(d).length <= 10 ? d + 'T12:00:00' : d)) / 864e5); return n <= 0 ? 'today' : n === 1 ? '1 day ago' : n < 60 ? n + ' days ago' : Math.round(n / 30) + ' months ago' };
-const ART = { 'Auto accident': ['#0f766e', '#22d3ee', 'car'], 'Commercial truck': ['#9a3412', '#fb923c', 'truck'], 'Rideshare': ['#4338ca', '#818cf8', 'pin'], 'Motorcycle': ['#b91c1c', '#f87171', 'moto'], 'Pedestrian / bicycle': ['#047857', '#34d399', 'walk'], 'Slip & fall / premises': ['#a16207', '#facc15', 'fall'], 'Dog bite': ['#7c2d12', '#fdba74', 'paw'], 'Workplace — third party': ['#1d4ed8', '#60a5fa', 'hat'], 'Wrongful death': ['#334155', '#94a3b8', 'cross'], 'Other': ['#0e7490', '#67e8f9', 'cross'] };
+const ART = { 'Auto accident': ['#7f1d1d', '#ef4444', 'car'], 'Commercial truck': ['#450a0a', '#dc2626', 'truck'], 'Rideshare': ['#3f3f46', '#f87171', 'pin'], 'Motorcycle': ['#991b1b', '#fb7185', 'moto'], 'Pedestrian / bicycle': ['#27272a', '#ef4444', 'walk'], 'Slip & fall / premises': ['#57534e', '#fca5a5', 'fall'], 'Dog bite': ['#7c2d12', '#f87171', 'paw'], 'Workplace — third party': ['#1c1917', '#dc2626', 'hat'], 'Wrongful death': ['#18181b', '#a1a1aa', 'cross'], 'Other': ['#52525b', '#ef4444', 'cross'] };
 const GLYPH = {
   car: '<path d="M14 46h68l-8-18a8 8 0 0 0-7-5H29a8 8 0 0 0-7 5z" /><rect x="8" y="44" width="80" height="20" rx="7"/><circle cx="26" cy="66" r="8" fill="#0003" stroke-width="5"/><circle cx="70" cy="66" r="8" fill="#0003" stroke-width="5"/>',
   truck: '<rect x="6" y="22" width="52" height="38" rx="4"/><path d="M58 34h18l12 14v12H58z"/><circle cx="24" cy="64" r="8" fill="#0003" stroke-width="5"/><circle cx="74" cy="64" r="8" fill="#0003" stroke-width="5"/>',
@@ -119,13 +119,13 @@ const GLYPH = {
   hat: '<path d="M14 64a34 34 0 0 1 68 0z"/><rect x="8" y="62" width="80" height="10" rx="4"/><path d="M48 30v34"/>',
   cross: '<path d="M38 14h20v24h24v20H58v24H38V58H14V38h24z"/>'
 };
-const art = (type, big) => { const [a, b, g] = ART[type] || ART.Other; return `<div class="art" style="background:radial-gradient(120% 90% at 80% 10%,${b}cc,transparent 60%),linear-gradient(160deg,${a},#0a1a27)"><svg viewBox="0 0 96 96" class="glyph${big ? ' big' : ''}" fill="#ffffff22" stroke="#fff" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${GLYPH[g]}</svg></div>` };
+const art = (type, big) => { const [a, b, g] = ART[type] || ART.Other; return `<div class="art" style="background:radial-gradient(120% 90% at 80% 10%,${b}cc,transparent 60%),linear-gradient(160deg,${a},#000)"><svg viewBox="0 0 96 96" class="glyph${big ? ' big' : ''}" fill="#ffffff22" stroke="#fff" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${GLYPH[g]}</svg></div>` };
 const signals = l => { const d = l.incident_date ? Math.round((Date.now() - new Date(l.incident_date + 'T12:00:00')) / 864e5) : null; return [[l.police_report, 'Police report'], [!!l.liability, 'Liability noted'], [!!l.insurance, 'Insurance known'], [!!l.treatment, 'In treatment'], [d != null && d <= 30, 'Recent (≤30 days)']] };
 const sigDots = l => { const S = signals(l), n = S.filter(x => x[0]).length; return `<div class="sig"><span class="dots">${S.map(x => `<i class="${x[0] ? 'on' : ''}"></i>`).join('')}</span>${n}/5 case signals</div>` };
 const chips = l => (l.injuries || '').split(/[,;\n]+/).map(x => x.trim()).filter(Boolean).slice(0, 5).map(x => `<span class="chip">${esc(x)}</span>`).join('');
 const cardHTML = (l, i) => `<article class="scard" data-id="${l.id}" style="z-index:${100 - i};transform:translateY(${Math.min(i, 2) * 10}px) scale(${1 - Math.min(i, 2) * .04})">
   ${art(l.accident_type)}<span class="stamp like">CLAIM</span><span class="stamp nope">PASS</span>
-  <div class="ctop"><span class="tag">${esc(l.ref)}</span><span class="tag">Posted ${esc(rel(l.created_at))}</span></div>
+  <div class="ctop">${l.is_demo ? '<span class="tag sample">SAMPLE</span>' : ''}<span class="tag">${esc(l.ref)}</span><span class="tag">Posted ${esc(rel(l.created_at))}</span></div>
   <div class="cbody"><div class="ctype">${esc(l.accident_type || 'Injury')} · ${esc(l.county ? l.county + ' County' : 'Arizona')}</div>
   <h2>${esc(l.headline)}</h2><div class="cmeta">Injured ${esc(rel(l.incident_date) || 'date unknown')}${l.treatment ? ' · ' + esc(l.treatment) : ''}</div>
   <div class="chips">${chips(l)}</div>${sigDots(l)}<button class="info" data-profile="${l.id}" aria-label="Open full profile">i</button></div></article>`;
@@ -199,7 +199,7 @@ async function vLead(id) {
   if (l.mine) { location.hash = 'case-' + id; return '' }
   window._lead = l;
   return `<div class="profile"><div class="phero">${art(l.accident_type, true)}<a class="iconbtn backbtn" href="#board" aria-label="Back">${ICON.back}</a>
-  <div class="pcap"><div class="ctype">${esc(l.accident_type)} · ${esc(l.county ? l.county + ' County' : 'Arizona')} · ${esc(l.ref)}</div><h1>${esc(l.headline)}</h1><div class="chips">${chips(l)}</div></div></div>
+  <div class="pcap">${l.is_demo ? '<span class="tag sample">SAMPLE — fictional patient</span>' : ''}<div class="ctype">${esc(l.accident_type)} · ${esc(l.county ? l.county + ' County' : 'Arizona')} · ${esc(l.ref)}</div><h1>${esc(l.headline)}</h1><div class="chips">${chips(l)}</div></div></div>
   <section class="psec"><h3>Case signals</h3>${signals(l).map(([on, t]) => `<div class="srow ${on ? 'on' : ''}"><i></i>${esc(t)}</div>`).join('')}</section>
   <section class="psec"><h3>The accident</h3><dl class="dl"><dt>Type</dt><dd>${esc(l.accident_type)}</dd><dt>Date</dt><dd>${fmt(l.incident_date)} (${esc(rel(l.incident_date))})</dd><dt>Location</dt><dd>${esc([l.city, l.county && l.county + ' County'].filter(Boolean).join(', ') || '—')}</dd><dt>Police report</dt><dd>${l.police_report ? 'Yes' : 'No / unknown'}</dd></dl></section>
   <section class="psec"><h3>Injuries & medical</h3><p>${esc(l.injuries || 'Not described yet')}</p><dl class="dl"><dt>Treatment so far</dt><dd>${esc(l.treatment || '—')}</dd></dl></section>
@@ -258,6 +258,7 @@ async function vAdmin() {
   ${s.pendingAttorneys ? `<div class="note o" style="margin-top:14px"><b>${s.pendingAttorneys}</b> attorney${s.pendingAttorneys > 1 ? 's are' : ' is'} waiting for approval. <a href="#admin-attorneys">Review now</a></div>` : ''}
   <div class="grid g4" style="margin:16px 0"><div class="kpi"><b>${c.available || 0}</b><span>On the board</span></div><div class="kpi"><b>${(c.assigned || 0) + (c.retained || 0)}</b><span>With attorneys</span></div><div class="kpi"><b>${(c.settled || 0) + (c.paid || 0)}</b><span>Settled</span></div><div class="kpi"><b>${money(m.settlements)}</b><span>Gross settlements</span></div>
   <div class="kpi"><b>${money(m.billed)}</b><span>Fees invoiced</span></div><div class="kpi"><b>${money(m.collected)}</b><span>Fees collected</span></div><div class="kpi"><b>${money(m.billed - m.collected)}</b><span>Fees outstanding</span></div><div class="kpi"><b>${money(m.source_owed)}</b><span>Owed to lead sources</span></div></div>
+  <div class="card row"><div class="grow"><b>Sample patients</b><div class="muted small">Fictional leads tagged SAMPLE so lawyers can try the app.</div></div><button class="sm" data-demo="add">Add 15 samples</button><button class="sm danger" data-demo="remove">Remove all samples</button></div>
   <div class="note">Fee terms: attorneys pay <b>${CFG.fee_pct}%</b> of gross settlement; lead sources get <b>${CFG.source_pct}%</b> of that fee once you're paid.</div>`;
 }
 let ALEADS = [];
@@ -353,7 +354,7 @@ function bind() {
   const pi = $('#printinv'); if (pi) pi.onclick = () => window.print();
 }
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-go],[data-act],[data-adm],[data-att],[data-src]'); if (!t) return;
+  const t = e.target.closest('[data-go],[data-act],[data-adm],[data-att],[data-src],[data-demo]'); if (!t) return;
   const d = t.dataset;
   if (d.go) { location.hash = d.go; return }
   const id = location.hash.slice(6);
@@ -362,6 +363,7 @@ document.addEventListener('click', async e => {
     if (d.act === 'return' || d.act === 'lost') return modal(`<h2>${d.act === 'return' ? 'Return this lead' : 'Close with no recovery'}</h2><form id="rf" class="form"><div class="full"><label>Reason</label><textarea name="reason" required placeholder="${d.act === 'return' ? 'Client chose another firm / conflict / unreachable' : 'Liability denied, client withdrew…'}"></textarea></div><div class="full row"><button type="button" data-close>Cancel</button><button class="pri" type="submit">Confirm</button></div><p class="err full"></p></form>`), bindForm('#rf', async b => { await api(`/cases/${id}/status`, { action: d.act, reason: b.reason }); closeModal(); toast('Updated'); location.hash = 'cases' });
     if (d.act) { await api(`/cases/${id}/status`, { action: d.act }); toast('Updated'); return route() }
     if (d.adm) { let note = ''; if (d.adm === 'paid' || d.adm === 'withdraw') { const n = await promptModal(d.adm === 'paid' ? 'Payment note (check #, ACH ref)' : 'Reason (optional)'); if (n === null) return; note = n } t.disabled = true; await api(`/admin/leads/${d.id}/action`, { action: d.adm, note }); ALEADS = []; toast('Done'); return route() }
+    if (d.demo) { t.disabled = true; const r = await api('/admin/demo', d.demo === 'remove' ? { remove: true } : {}); toast(d.demo === 'remove' ? `Removed ${r.removed} sample leads` : `Added ${r.added} sample leads`); ALEADS = []; return route() }
     if (d.att) { await api('/admin/attorneys/' + d.id, { status: d.att }); toast('Attorney ' + d.att); return route() }
     if (d.src) { const s = ASRC.find(x => x.id === +d.src) || {}; modal(`<h2>${s.id ? 'Edit' : 'Add'} lead source</h2><form id="srf" class="form"><input type="hidden" name="id" value="${esc(s.id || '')}"><div class="full"><label>Company name</label><input name="name" required value="${esc(s.name)}"></div><div><label>Contact person</label><input name="contact" value="${esc(s.contact)}"></div><div><label>Phone</label><input name="phone" value="${esc(s.phone)}"></div><div class="full"><label>Email</label><input name="email" type="email" value="${esc(s.email)}"></div><div class="full"><label>Notes</label><textarea name="notes">${esc(s.notes)}</textarea></div><div class="full row"><button type="button" data-close>Cancel</button><button class="pri" type="submit">Save</button></div><p class="err full"></p></form>`); bindForm('#srf', async b => { await api('/admin/sources', b); closeModal(); toast('Saved'); route() }) }
   } catch (x) { t.disabled = false; toast(x.message) }

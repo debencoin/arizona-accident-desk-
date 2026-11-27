@@ -48,5 +48,8 @@ const { app, pool, migrate } = require('./server');
   r = await call('admin', `/admin/leads/${leadId}/action`, { action: 'paid', note: 'check 1001' }); assert.equal(r.status, 200);
   r = await call('admin', '/admin/summary'); assert.equal(+r.body.money.collected, 4500); assert.equal(+r.body.money.source_owed, 112.5);
   r = await call('admin', `/admin/leads/${leadId}/action`, { action: 'source_paid' }); assert.equal(r.status, 200);
+  r = await call('admin', '/admin/demo', {}); assert.equal(r.body.added, 15);
+  r = await call(winner, '/leads'); assert.equal(r.body.filter(l => l.is_demo).length, 15); assert.equal(r.body[0].client_phone, undefined);
+  r = await call('admin', '/admin/demo', { remove: true }); assert.equal(r.body.removed, 15);
   console.log('All tests passed'); srv.close(); await pool.end();
 })().catch(e => { console.error(e); process.exit(1) });

@@ -51,6 +51,7 @@ async function migrateNow() {
   CREATE TABLE IF NOT EXISTS events (
     id SERIAL PRIMARY KEY, lead_id INT REFERENCES leads(id) ON DELETE CASCADE, user_id INT REFERENCES users(id) ON DELETE SET NULL,
     at TIMESTAMPTZ NOT NULL DEFAULT now(), text TEXT NOT NULL);
+  ALTER TABLE leads ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false;
   CREATE TABLE IF NOT EXISTS lead_passes (user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, lead_id INT NOT NULL REFERENCES leads(id) ON DELETE CASCADE, at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY(user_id, lead_id));
   CREATE INDEX IF NOT EXISTS leads_status ON leads(status);
   CREATE INDEX IF NOT EXISTS leads_assigned ON leads(assigned_to);
@@ -154,7 +155,7 @@ app.post('/api/password', need('any'), wrap(async (req, res) => {
 }));
 
 /* ---- attorney ---- */
-const PUBLIC_COLS = 'id,ref,headline,accident_type,incident_date,county,city,injuries,treatment,liability,insurance,police_report,summary,status,created_at';
+const PUBLIC_COLS = 'id,ref,is_demo,headline,accident_type,incident_date,county,city,injuries,treatment,liability,insurance,police_report,summary,status,created_at';
 const CASE_COLS = PUBLIC_COLS + ',client_name,client_phone,client_email,client_language,assigned_at,retained_at,settlement_amount,settled_at,fee_pct,fee_amount,invoice_no,invoiced_at,paid_at,care_requested_at,returned_reason';
 
 app.get('/api/leads', need('attorney'), wrap(async (req, res) => {
@@ -258,6 +259,25 @@ app.post('/api/admin/leads/:id/action', need('admin'), wrap(async (req, res) => 
   else return res.status(400).json({ error: 'That action is not allowed in the current status' });
   res.json({ ok: true });
 }));
+async function seedDemo() {
+  const D = require('./demo');
+  const ids = [];
+  for (const [i, d] of D.entries()) {
+    const [headline, type, county, city, injuries, treatment, liability, insurance, police, daysAgo, name, lang] = d;
+    const date = new Date(Date.now() - daysAgo * 864e5).toISOString().slice(0, 10);
+    const ref = 'S' + crypto.randomBytes(3).toString('hex').toUpperCase();
+    const summary = `SAMPLE CASE — fictional patient for demonstration. ${headline}. Reported injuries: ${injuries.toLowerCase()}. ${treatment ? 'Treatment so far: ' + treatment.toLowerCase() + '.' : ''}`;
+    const r = await q(`INSERT INTO leads(ref,is_demo,headline,accident_type,incident_date,county,city,injuries,treatment,liability,insurance,police_report,summary,client_name,client_phone,client_email,client_language,consent_at,consent_method)
+      VALUES ($1,true,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,now(),'Sample data') RETURNING id`,
+      [ref, headline, type, date, county, city, injuries, treatment, liability, insurance, police, summary, name + ' (sample)', '520-555-01' + String(10 + i).padStart(2, '0'), name.toLowerCase().replace(/[^a-z]+/g, '.') + '@example.com', lang]);
+    ids.push(r.rows[0].id);
+  }
+  return ids.length;
+}
+app.post('/api/admin/demo', need('admin'), wrap(async (req, res) => {
+  if (req.body.remove) { const r = await q('DELETE FROM leads WHERE is_demo=true'); return res.json({ ok: true, removed: r.rowCount }); }
+  res.json({ ok: true, added: await seedDemo() });
+}));
 app.get('/api/admin/attorneys', need('admin'), wrap(async (req, res) => {
   const r = await q(`SELECT u.id,u.email,u.name,u.firm,u.bar_number,u.phone,u.status,u.agreement_at,u.agreement_sig,u.agreement_version,u.created_at,
     count(l.id)::int cases, coalesce(sum(l.fee_amount),0) billed FROM users u LEFT JOIN leads l ON l.assigned_to=u.id WHERE u.role='attorney' GROUP BY u.id ORDER BY u.created_at DESC`);
@@ -291,7 +311,11 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'Something went wrong' }); });
 
-migrate().then(() => {
+migrate().then(async () => {
+  if (process.env.SEED_DEMO !== 'off' && require.main === module) {
+    const done = await q("SELECT 1 FROM settings WHERE key='demo_seeded'");
+    if (!done.rowCount) { const n = await seedDemo(); await q("INSERT INTO settings(key,value) VALUES ('demo_seeded',$1)", [new Date().toISOString()]); console.log('Seeded ' + n + ' sample leads'); }
+  }
   setInterval(() => q('DELETE FROM sessions WHERE expires<now()').catch(() => {}), 3600e3).unref();
   if (require.main === module) app.listen(PORT, () => console.log('PI lead exchange on :' + PORT));
 }).catch(e => { console.error('Migration failed', e); process.exit(1); });
